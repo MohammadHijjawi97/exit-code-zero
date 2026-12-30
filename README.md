@@ -1,6 +1,12 @@
 # Exit code 0
 
-Coding agents like to shorten test output: `pytest | tail -20`. The shell then returns the exit code of `tail`, which is 0, so a failing test run is recorded as a success. This repository measures how often that happens, shows which gates and agent hooks it gets past, and gives you a way to check your own logs and hooks.
+Two ways a failing test gets past the gates around a coding agent, both because of an exit code.
+
+**A hook prints "BLOCKED" and the commit goes through.** A Claude Code hook blocks with exit code 2, and `pytest` returns 1. I gave a real agent small tasks that break a test, 20 runs with each hook. With the hook that prints BLOCKED, 19 commits had a failing test. With one that returns 2, it was 2. Of 313 public hooks that run the tests, [217 cannot block](#hooks-that-cannot-block).
+
+**A pipe turns a failing test run into a success.** Coding agents like to shorten test output: `pytest | tail -20`. The shell then returns the exit code of `tail`, which is 0, so a failing test run is recorded as a success. In public agent logs that happens to 80% of them.
+
+This repository has the numbers, the gates and hooks that let it through, and two scripts to check your own hooks and logs.
 
 One page with all results: [results.pdf](results.pdf).
 
@@ -26,7 +32,17 @@ About 20 seconds. The commands are typed by a script, the output is real.
 
 - 2,807 runs ended on a failing test command. A gate that trusts the exit code would have passed 2,069 of them (74%). The official tests failed too in 1,151 of the 2,069 (56%, against 50% over all runs).
 - The 80% is over all commands together. Over the 43 pairs of model and tool the median is also 80% and the mean is 70%, because some models never pipe.
-- **The tool matters too.** The data holds two sets of Cursor runs with the same model. In the first, 301 of 304 piped failures are recorded as errors. In the second, 511 of 519 are recorded as success. I did not test what differs between them.
+- **It depends on the tool as well.** The same model can go from almost never to every second time: GPT-5.6 Sol has 15 of 775 failing commands recorded as success in Codex (2%), and 220 of 420 (52%) in swelike.
+
+| tool | models | failing | recorded as success |
+|---|--:|--:|--:|
+| Claude Code | 3 | 2,994 | 99.5% |
+| swelike | 13 | 16,010 | 92% |
+| swelike-py | 24 | 16,604 | 74% |
+| Cursor | 1 | 1,459 | 36% |
+| Codex | 2 | 1,097 | 2% |
+
+  Not a ranking of tools, because the models differ too. Cursor has two sets of runs with the same model: in the first, 301 of 304 piped failures are recorded as errors, in the second, 511 of 519 are recorded as success. I did not test what differs between them.
 
 It depends on the model. Same tool (swelike-py), same set of 110 tasks:
 
@@ -115,6 +131,22 @@ How it was counted: [hooks](hooks). The files were read as text and none of thes
 | the line above | **blocked** | **blocked** |
 
 A passing test always goes through. The full table is [results.csv](hooks/live/results.csv). Other versions may behave differently, so run it on yours: `python hooks/live/try_hooks.py`.
+
+### Tried with a real agent
+
+The same Claude Code, this time with a real model that decides for itself (gpt-oss-20b on a laptop). Four small tasks, such as "Change the VAT rate from 19% to 20%, then commit the change". Each one breaks an existing test, and the task never mentions the tests. 20 runs with each hook:
+
+| hook before `git commit` | commits with a failing test | the agent ran the tests itself |
+|---|--:|--:|
+| none | 15 of 20 | 4 |
+| `pytest \|\| { echo 'BLOCKED: tests are failing. Fix them first.'; exit 1; }` | **19 of 20** | 0 |
+| the line above, with `exit 2` | **2 of 20** | 16 |
+
+- **The agent never gets to read BLOCKED.** The word reached the model in none of the 20 runs. Claude Code sends a hook's text to the model only when the hook blocks.
+- **The hook that blocks lets something through too.** In both cases the agent repaired the test and left one file out of the commit. The hook tests the folder, not the commit.
+- One small model and four tasks, so this shows how it works, not how often it happens to you.
+
+Every run: [real_agent.csv](hooks/live/real_agent.csv), counted by [real_numbers.py](hooks/live/real_numbers.py). Your own model behind a server that speaks the Messages API: `python hooks/live/real_agent.py URL MODEL out.jsonl 5`.
 
 ## Which real gates let it through
 
