@@ -1,6 +1,6 @@
 import json,collections,random,re
 O=json.load(open('all.json',encoding='utf-8')); C=collections.Counter; random.seed(8)
-ok=[t for t in O if t['scaf'] not in('cursor','junie')]
+ok=[t for t in O if t['scaf']!='junie']
 Z=[(t,x) for t in ok for x in t['runs'] if t['model']=='gpt-5.6-sol' and t['scaf']=='swelike-py' and x['bad'] and x['status']=='success']
 print('gpt-5.6-sol',C(x['kind'] for _,x in Z))
 for t,x in random.sample([z for z in Z if z[1]['kind']!='pipe'],8): print('  ',x['kind'],'|',x['cmd'][:260].replace('\n',' '),'|',x['out'][-120:].replace('\n',' / '))

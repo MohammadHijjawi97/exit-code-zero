@@ -13,7 +13,7 @@ def first(p):
             o[r['trajectory_id']]=next((i for i,e in enumerate(ev) if e['type']=='tool_call' and ((e.get('tool') or '').lower() in('edit','write','multiedit','file_change','apply_patch','str_replace_editor') or ED.search(json.dumps(e.get('input') or '')))),10**9)
     return o
 if __name__=='__main__':
-    O=json.load(open('all.json',encoding='utf-8')); ok=[t for t in O if t['scaf'] not in('cursor','junie') and t['runs']]
+    O=json.load(open('all.json',encoding='utf-8')); ok=[t for t in O if t['scaf']!='junie' and t['runs']]
     L=[(t,t['runs'][-1]) for t in ok]; R=[(t,x) for t,x in L if x['bad']]; H=[(t,x) for t,x in R if x['status']=='success']
     print('runs with tests',len(ok),'ended on a failing test command',len(R),'recorded as success',len(H),f"{len(H)/len(R):.1%}")
     ks=collections.defaultdict(list); [ks[t['inst']].append(x['status']=='success') for t,x in R]; k=list(ks); B=random.Random(2); o=[]

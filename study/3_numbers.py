@@ -1,6 +1,6 @@
 import json,collections,random,statistics as st
 O=json.load(open('all.json',encoding='utf-8')); C=collections.Counter
-ok=[t for t in O if t['scaf'] not in('cursor','junie')]
+ok=[t for t in O if t['scaf']!='junie']
 A=[(t,x) for t in ok for x in t['runs']]
 print('runs',len(ok),'with tests',sum(bool(t['runs']) for t in ok),'commands',len(A),'models',len({t['model'] for t in ok if t['runs']}),'tasks',len({t['inst'] for t in ok if t['runs']}))
 print('error types',C(x['et'] for _,x in A if x['status']=='error').most_common(8))
@@ -14,6 +14,7 @@ for nm,sel in(('all runners',lambda x:x['bad']),('pytest summary line only',lamb
         z=[x for _,x in R if k(x)==g]; print('   ',g,len(z),'recorded as success',round(sum(x['status']=='success' for x in z)/max(1,len(z)),4))
 print('\nno verdict in the output, pytest:',{g:round(sum(not x['bad'] and not x['good'] for _,x in A if x['runner']=='pytest' and k(x)==g)/max(1,sum(x['runner']=='pytest' and k(x)==g for _,x in A)),3) for g in('pipe','clear')})
 print('median output chars, pytest',{g:st.median([x['n'] for _,x in A if x['runner']=='pytest' and k(x)==g]) for g in('pipe','clear')})
+Q=C((t['part'],x['status']) for t,x in A if t['scaf']=='cursor' and x['bad'] and x['kind']=='pipe'); print('\nCursor, failing and piped, by part of the data',dict(Q))
 print('\nsame tool (swelike-py), by model')
 M=collections.defaultdict(list)
 for t,x in A:

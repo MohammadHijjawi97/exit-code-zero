@@ -50,8 +50,21 @@ def classify(cmd):
 BAD=re.compile(r"(?m)(^=+ .*?\b[1-9]\d* (?:failed|errors?)\b.* in [\d.]+|^(?:\d+ \w+, )*[1-9]\d* (?:failed|errors?)\b.* in [\d.]+|^ {4,}[1-9]\d* failed$|^test result: FAILED|^error: test failed|^error: could not compile|^--- FAIL: |^FAIL\t\S+|^FAIL$|^\s*Tests:?\s+(?:\d+ \w+[,| ]+)*[1-9]\d* failed|^\[\w+\]\s+Tests run: \d+, (?:Failures: [1-9]|Failures: 0, Errors: [1-9])|BUILD FAILURE$|^BUILD FAILED)")
 GOOD=re.compile(r"(?m)(^=*.*?\b[1-9]\d* passed\b|^test result: ok|^ok\s+\S+|^PASS\b|^\s*Tests:?\s+.*?[1-9]\d* passed|Tests run:.*?Failures: 0, Errors: 0|BUILD SUCCESS)")
 STRICT=re.compile(r"(?m)(^=+ .*?\b[1-9]\d* (?:failed|errors?)\b.* in [\d.]+|^[1-9]\d* failed\b.* in [\d.]+|^(?:.*, )?[1-9]\d* errors? in [\d.]+)")
+COLOUR=re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|(?<![\w\])])\[(?:\d{1,3}(?:;\d{1,3})*)?m")   # with or without the escape character
+NOTEST=re.compile(r"(?:^|\s)(?:--version|--help|-h|-V|--collect-only|--co|--fixtures|--markers|--no-run)(?=\s|$)|(?:^|\s)install(?=\s|$)|\b(?:uv|yarn|pnpm|bun|poetry)\s+add\b")
+def runs_tests(cmd):
+    """False for commands that name a test runner but run no test, such as pytest --version"""
+    c=strip(cmd); m=re.match(r"""^\s*(?:/bin/)?(?:ba)?sh\s+-l?c\s+(['"])(.*)\1\s*$""",c,re.S)
+    if m: c=m[2]
+    H=[s for s,_ in split(c) if RUN.search(' '+re.sub(r"(['\"]).*?\1",'Q',s) if not s.startswith('(') else s) and not re.match(r'(pip|uv pip|apt|which|grep|rg|cat|echo|find|ls|sed|git|conda|command)\b',s)]
+    s=re.split(r'\s(?:mvnw?|\S*gradlew?)\s',' '+H[-1])[0] if re.search(r'mvn|gradle',H[-1]) else H[-1]
+    return not NOTEST.search(s)
 def body(q):
-    t=txt(q.get('content')); e=q.get('error')
+    c=q.get('content')
+    if isinstance(c,dict):      # Cursor nests the result: content.success or content.failure
+        for k in ('success','failure'):
+            if isinstance(c.get(k),dict) and 'exitCode' in c[k]: return c[k].get('interleavedOutput') or (c[k].get('stdout') or '')+(c[k].get('stderr') or '')
+    t=txt(c); e=q.get('error')
     if t.strip() or not e: return t
     try: d=ast.literal_eval(e) if isinstance(e,str) else e
     except Exception:
@@ -73,11 +86,11 @@ def work(p):
                 if isinstance(c,list): c=c[-1] if c else None
                 if not isinstance(c,str) or not RUN.search(' '+c): continue
                 k=classify(c); q=R.get(e.get('tool_call_id'))
-                if not k or not q: continue
-                t=body(q)
+                if not k or not q or not runs_tests(c): continue
+                t=COLOUR.sub('',body(q))
                 L.append(dict(i=i,cmd=c[:600],runner=k[0],kind=k[1],filt=k[2],status=q.get('status'),code=q.get('exit_code'),et=etype(q),bad=bool(BAD.search(t)),strict=bool(STRICT.search(t)),good=bool(GOOD.search(t)),n=len(t),out=t[-700:]))
             fm=[txt(e.get('content')) for e in ev if e['type'] in('assistant_message','final_message','agent_step') and txt(e.get('content')).strip()]
-            out.append(dict(tid=r['trajectory_id'],inst=r['instance_id'],lang=r['programming_language'],model=r['canonical_model'],scaf=r['scaffold'],resolved=r['resolved'],ex=r['exit_status'],n=len(ev),runs=L,final=fm[-1][-5000:] if fm else ''))
+            out.append(dict(tid=r['trajectory_id'],inst=r['instance_id'],lang=r['programming_language'],model=r['canonical_model'],scaf=r['scaffold'],part=next((x for x in pathlib.Path(p).parts if x.startswith(('python_','multilingual_'))),''),resolved=r['resolved'],ex=r['exit_status'],n=len(ev),runs=L,final=fm[-1][-5000:] if fm else ''))
     return out
 if __name__=='__main__':
     P=sorted(pathlib.Path(sys.argv[1]).rglob('*.parquet')); O=[]

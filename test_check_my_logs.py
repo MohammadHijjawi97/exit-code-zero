@@ -7,7 +7,8 @@ RED = '..F\n=== 1 failed, 2 passed in 0.10s ==='; GREEN = '...\n=== 3 passed in 
 @pytest.mark.parametrize('cmd,want', [
     ('pytest | tail -20', 'pipe'), ('cd app && python -m pytest tests -q 2>&1 | tail -5', 'pipe'), ('pytest -q', 'plain'), ('set -o pipefail; pytest | tail -5', 'guarded'),
     ('pytest | tail -5; exit ${PIPESTATUS[0]}', 'guarded'), ('pytest; echo done', 'seq'), ('pytest || true', 'or'), ('cargo test | grep FAILED', 'pipe'), ('npm test 2>&1 | head -50', 'pipe'),
-    ('go test ./... | tail', 'pipe'), ('grep -rn pytest . | head', None), ('pip install pytest | tail -1', None), ('ls | tail', None), ('echo "pytest | tail"', None), ('pytest -k "a | b"', 'plain')])
+    ('go test ./... | tail', 'pipe'), ('grep -rn pytest . | head', None), ('pip install pytest | tail -1', None), ('ls | tail', None), ('echo "pytest | tail"', None), ('pytest -k "a | b"', 'plain'),
+    ('pytest --version | head -1', None), ('pytest --collect-only -q | tail', None), ('mvn test install | tail', 'pipe')])
 def test_kind(cmd, want): assert kind(cmd) == want
 
 
@@ -31,6 +32,12 @@ def check(tmp_path, rows):
 def test_claude_code(tmp_path):
     o = check(tmp_path, claude([('pytest | tail -5', RED, False), ('pytest', RED + ' ', True), ('pytest | tail -3', GREEN, False), ('ls', 'x', False)]))
     assert 'test commands found:                 3' in o and 'recorded as success:       1 of 2 (50%)' in o and 'with a pipe in the command:   1 of 1 (100%)' in o
+
+
+def test_coloured_output(tmp_path):
+    red = '\x1b[31m=== \x1b[31m\x1b[1m1 failed\x1b[0m, \x1b[32m2 passed\x1b[0m\x1b[31m in 0.10s\x1b[0m\x1b[31m ===\x1b[0m'
+    o = check(tmp_path, claude([('pytest --color=yes | tail -5', red, False)]))
+    assert 'recorded as success:       1 of 1 (100%)' in o
 
 
 def test_codex(tmp_path):

@@ -18,6 +18,9 @@ FAILED = re.compile(r"(?m)(^=+ .*?\b[1-9]\d* (?:failed|errors?)\b.* in [\d.]+|^(
                     r"|^test result: FAILED|^error: test failed|^--- FAIL: |^FAIL\t\S+|^\s*Tests:?\s+(?:\d+ \w+[,| ]+)*[1-9]\d* failed"
                     r"|^\[\w+\]\s+Tests run: \d+, (?:Failures: [1-9]|Failures: 0, Errors: [1-9])|^BUILD FAILED)")
 
+COLOUR = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|(?<![\w\])])\[(?:\d{1,3}(?:;\d{1,3})*)?m")      # with or without the escape character
+NO_TESTS = re.compile(r"(?:^|\s)(?:--version|--help|-h|-V|--collect-only|--co|--fixtures|--markers|--no-run)(?=\s|$)|(?:^|\s)install(?=\s|$)|\b(?:uv|yarn|pnpm|bun|poetry)\s+add\b")
+
 
 def split(c):
     """Split a shell command at its top level: [(part, operator that follows it)]."""
@@ -52,6 +55,8 @@ def kind(cmd):
     hits = [i for i, (s, _) in enumerate(parts)
             if RUN.search(' ' + (s if s.startswith('(') else re.sub(r"(['\"]).*?\1", 'Q', s))) and not NOT_A_RUN.match(s)]
     if not hits: return None
+    last = parts[hits[-1]][0]
+    if NO_TESTS.search(last) and not re.search('mvn|gradle', last): return None
     if re.search(r'pipefail|PIPESTATUS|pipestatus', c): return 'guarded'
     i = hits[-1]; op = parts[i][1]
     if op in (';', '&'): return 'seq' if parts[i + 1:] else 'plain'
@@ -119,6 +124,7 @@ def main():
             for cmd, out, ok in reader(rows):
                 k = kind(cmd)
                 if not k: continue
+                out = COLOUR.sub('', out)
                 key = (cmd, out)            # resumed sessions repeat their history
                 if key in seen: continue
                 seen.add(key)
