@@ -10,9 +10,19 @@ One page with all results: [results.pdf](results.pdf).
 
 - 76% of the test commands sent their output through a pipe.
 - 38,164 of them show a failing result line. **80% of those are recorded as success** (95% range 78 to 82, resampling by task).
-- With a pipe 98.8% of the failures are recorded as success. Without one, 1.1%.
-- 2,807 runs ended on a failing test command. A gate that trusts the exit code would have passed 2,069 of them (74%).
-- **A tool can fix this for its users.** The data holds two sets of Cursor runs with the same model. In the first, 301 of 304 piped failures are recorded as errors. In the second, 511 of 519 are recorded as success.
+- It depends on how the command is written:
+
+| after the tests comes | failing | recorded as success |
+|---|--:|--:|
+| a pipe, `pytest \| tail` | 30,320 | 98.8% |
+| another command, `pytest; git status` | 578 | 96.2% |
+| `\|\|`, such as `pytest \|\| true` | 38 | 76.3% |
+| `pipefail` or `PIPESTATUS` somewhere in the command | 109 | 44.0% |
+| nothing, or `&&` | 7,119 | 1.1% |
+
+- 2,807 runs ended on a failing test command. A gate that trusts the exit code would have passed 2,069 of them (74%). The official tests failed too in 1,151 of the 2,069 (56%, against 50% over all runs).
+- The 80% is over all commands together. Over the 43 pairs of model and tool the median is also 80% and the mean is 70%, because some models never pipe.
+- **The tool matters too.** The data holds two sets of Cursor runs with the same model. In the first, 301 of 304 piped failures are recorded as errors. In the second, 511 of 519 are recorded as success. I did not test what differs between them.
 
 It depends on the model. Same tool (swelike-py), same set of 110 tasks:
 
@@ -47,7 +57,7 @@ All tools and models: [study/by_model.csv](study/by_model.csv).
 
 ## Which real gates let it through
 
-Each gate got a passing and a failing test suite, with the test command written four ways. `python -m pytest ... | tail -5` with a **failing** suite:
+What if the pipe gets into the gate itself? Each gate got a passing and a failing test suite, with the test command written four ways. Without a pipe all nine block the failing suite. This is `python -m pytest ... | tail -5` with a **failing** suite:
 
 | gate | result |
 |---|---|
@@ -75,10 +85,12 @@ A passing and a failing suite, three filters (`tail`, `head`, `grep`), four ways
 | save the output, keep the exit code, then shorten the file | 6 of 6 |
 
 ```bash
-log=$(mktemp); pytest > "$log" 2>&1; code=$?; tail -20 "$log"; exit $code
+log=$(mktemp); code=0; pytest > "$log" 2>&1 || code=$?; tail -20 "$log"; exit $code
 ```
 
-`pipefail` gets it wrong the other way round: with `head` or `grep FAILED` a passing suite looks failed. The result is the same on Linux and in Git Bash on Windows, only the wrong exit code differs (1 and 120). See [fix](fix).
+The `|| code=$?` matters. A default GitHub Actions step runs `bash -e`, which would stop at the failing `pytest` and never print the output.
+
+`pipefail` is right for `tail`. It gets it wrong the other way round with `head` or `grep FAILED`: a passing suite looks failed. A plain `sh` may also refuse it. The result is the same on Linux and in Git Bash on Windows, only the wrong exit code differs (1 and 120). See [fix](fix).
 
 ## Check your own logs
 
@@ -97,11 +109,13 @@ It reads the session logs that Claude Code and Codex keep on your machine and pr
 
 ## Known before
 
-The shell behaviour is old and documented. [truexit](https://github.com/cacawaca/truexit) fixes it for agents, and developers have measured it on their own machines, for example [54 of 69 failing runs](https://www.tabnews.com.br/atoll92/54-de-590-testes-que-o-claude-code-rodou-falharam-com-exit-code-0) with exit code 0. RECEIPT (arXiv 2611.01930) found 6 such cases in 41 replayed commands, and arXiv 2611.09802 saw it in about 80 runs of two models. The paper on the dataset (arXiv 2611.17440) comes with a parser that can flag a conflict between text and status. I found no earlier comparison across models.
+The shell behaviour is old and documented. [truexit](https://github.com/cacawaca/truexit) fixes it for agents, and developers have measured it on their own machines, for example [54 of 69 failing runs](https://www.tabnews.com.br/atoll92/54-de-590-testes-que-o-claude-code-rodou-falharam-com-exit-code-0) with exit code 0. RECEIPT (arXiv 2611.01930) found 6 such cases in 41 replayed commands, and arXiv 2611.09802 saw it in about 80 runs of two models. The paper on the dataset (arXiv 2611.17440) comes with a parser that can flag a conflict between text and status. [greenlie](https://github.com/RAFAELDCOELHO/greenlie) (November 2026) counts hidden exit codes for three Claude models on 13 tasks: 30, 32 and 26 of 39 episodes hold at least one. I found no earlier comparison across vendors.
 
 ## Correction, 30 December 2026
 
 The first version said 82% (36,045 failing commands). It left out Cursor with the wrong reason that its logs do not keep the output. They do, in a different place. It also missed result lines with colour codes, and counted a few commands that run no tests, such as `pytest --version`. All numbers above are from the corrected scripts. Without Cursor the share is still 82%.
+
+Later the same day: the first text said "without a pipe, 1.1%". That is the share when nothing or `&&` follows the tests. Commands such as `pytest; git status` hide failures as well, now in the table. The fix now also prints the output under `bash -e`.
 
 ## Run the study again
 

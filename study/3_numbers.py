@@ -12,6 +12,7 @@ for nm,sel in(('all runners',lambda x:x['bad']),('pytest summary line only',lamb
     print('\n',nm,'red test runs',len(R),'recorded as success',round(sum(x['status']=='success' for _,x in R)/len(R),3))
     for g in('pipe','clear','seq','or','guarded'):
         z=[x for _,x in R if k(x)==g]; print('   ',g,len(z),'recorded as success',round(sum(x['status']=='success' for x in z)/max(1,len(z)),4))
+N=[x for _,x in A if x['bad'] and k(x)!='pipe']; print('\nall failing commands without a pipe',len(N),'recorded as success',round(sum(x['status']=='success' for x in N)/len(N),4))
 print('\nno verdict in the output, pytest:',{g:round(sum(not x['bad'] and not x['good'] for _,x in A if x['runner']=='pytest' and k(x)==g)/max(1,sum(x['runner']=='pytest' and k(x)==g for _,x in A)),3) for g in('pipe','clear')})
 print('median output chars, pytest',{g:st.median([x['n'] for _,x in A if x['runner']=='pytest' and k(x)==g]) for g in('pipe','clear')})
 Q=C((t['part'],x['status']) for t,x in A if t['scaf']=='cursor' and x['bad'] and x['kind']=='pipe'); print('\nCursor, failing and piped, by part of the data',dict(Q))

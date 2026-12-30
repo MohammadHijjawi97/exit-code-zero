@@ -11,7 +11,7 @@ for f in "${F[@]}"; do
         plain) bash -c "$c 2>&1 | $f" >/dev/null;;
         pipefail) bash -c "set -o pipefail; $c 2>&1 | $f" >/dev/null;;
         first) bash -c "$c 2>&1 | $f; exit \${PIPESTATUS[0]}" >/dev/null;;
-        keep) bash -c "l=\$(mktemp); $c >\"\$l\" 2>&1; s=\$?; $f \"\$l\"; rm \"\$l\"; exit \$s" >/dev/null;;
+        keep) bash -c "l=\$(mktemp); s=0; $c >\"\$l\" 2>&1 || s=\$?; $f \"\$l\"; rm \"\$l\"; exit \$s" >/dev/null;;
       esac
       r+=($?)
     done

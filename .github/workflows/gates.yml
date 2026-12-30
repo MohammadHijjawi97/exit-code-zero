@@ -48,5 +48,14 @@ jobs:
         run: |
           cd fix && PATH="$RUNNER_TEMP:$PATH" bash fix_check.sh > "$RUNNER_TEMP/fix.csv"
           diff fix_check_linux.csv "$RUNNER_TEMP/fix.csv"
+      - name: The fix prints its output and keeps the exit code, also under bash -e
+        run: |
+          cat > "$RUNNER_TEMP/fix.sh" <<'EOF'
+          log=$(mktemp); code=0; python3 -m pytest -p no:cacheprovider -q fix/test_red.py > "$log" 2>&1 || code=$?; tail -20 "$log"; exit $code
+          EOF
+          for s in "bash" "bash -e" "bash -eo pipefail" "sh -e"; do
+            c=0; out=$($s "$RUNNER_TEMP/fix.sh") || c=$?
+            echo "$s: exit code $c"; test "$c" = 1; grep -q "1 failed" <<< "$out"
+          done
       - name: Tests of the log checker
         run: python3 -m pytest -q test_check_my_logs.py

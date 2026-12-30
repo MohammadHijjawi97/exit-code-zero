@@ -7,7 +7,7 @@ WAYS = {
     'tests alone': T,
     'tests | tail -5': f'{T} | tail -5',
     'pipefail; tests | tail -5': f'set -o pipefail; {T} | tail -5',
-    'save, shorten, keep the code': f'{T} > /tmp/t.log 2>&1; s=$?; tail -5 /tmp/t.log; exit $s',
+    'save, shorten, keep the code': f's=0; {T} > /tmp/t.log 2>&1 || s=$?; tail -5 /tmp/t.log; exit $s',
 }
 ENV = {**os.environ, 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_AUTHOR_NAME': 'a', 'GIT_AUTHOR_EMAIL': 'a@example.com', 'GIT_COMMITTER_NAME': 'a',
        'GIT_COMMITTER_EMAIL': 'a@example.com', 'npm_config_update_notifier': 'false'}

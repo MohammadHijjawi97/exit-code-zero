@@ -1,0 +1,24 @@
+# The demo, started by hand. Both jobs run the same failing test suite with the same command.
+# The first job is green. The second one is red, as it should be, so this workflow always ends red.
+name: demo
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  default-shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - run: python3 -m pip install -q --break-system-packages pytest
+      - name: Failing tests, piped
+        run: python3 -m pytest -p no:cacheprovider -q fix/test_red.py | tail -20
+  shell-bash:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - run: python3 -m pip install -q --break-system-packages pytest
+      - name: Failing tests, piped
+        shell: bash
+        run: python3 -m pytest -p no:cacheprovider -q fix/test_red.py | tail -20
