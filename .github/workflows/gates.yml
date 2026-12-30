@@ -57,5 +57,7 @@ jobs:
             c=0; out=$($s "$RUNNER_TEMP/fix.sh") || c=$?
             echo "$s: exit code $c"; test "$c" = 1; grep -q "1 failed" <<< "$out"
           done
-      - name: Tests of the log checker
+      - name: The line for a hook returns 2 and shows the failure
+        run: bash fix/hook_check.sh
+      - name: Tests of the two checkers
         run: python3 -m pytest -q test_check_my_logs.py test_check_hooks.py

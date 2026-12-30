@@ -2,33 +2,37 @@
 
 usage: python check_hooks.py [settings.json ...]      default: .claude/settings.json, .claude/settings.local.json and ~/.claude/settings.json
 
-By the documentation a hook blocks with exit code 2, with a JSON decision, or with "onFailure": "block".
+By the documentation a hook blocks with exit code 2 or with a JSON decision. "onFailure": "block" makes any other failure block too, but it has
+no effect on Stop, SubagentStop and TaskCompleted hooks and on hooks that run in the background.
 Exit code 1, which is what pytest, npm test, cargo test and go test return for a failure, is an error that does not block."""
 import json, pathlib, re, sys
 
 RUNNER = r'(?:pytest|py\.test|vitest|jest|tox|nox)'
 OTHER = r'(?:npm|pnpm|yarn|bun)\s+(?:run\s+|-\S+\s+|--\S+\s+)*test\b|cargo\s+(?:nextest|test)\b|go\s+test\b|make\s+(?:-\S+\s+)*test\w*\b'
 BEFORE = (r'(?:(?:uv|poetry|hatch|pdm|rye|pipenv|conda)\s+run\s+(?:-\S+(?:\s+[\w.-]+)?\s+)*|npx\s+(?:-\S+\s+)*'
-          r'|[\w$"{}./\\:~-]*python[\d.]*(?:\.exe)?"?\s+(?:-\S+\s+)*?-m\s+|[\w$"{}./\\:~-]*/|(?:\w+=\S+\s+)+|timeout\s+\S+\s+|time\s+)*')
+          r'|(?:[\w$"{}./\\:~-]*python[\d.]*(?:\.exe)?"?|"?\$\{?\w+\}?"?)\s+(?:-\S+\s+)*?-m\s+|[\w$"{}./\\:~-]*/|(?:\w+=\S+\s+)+|timeout\s+\S+\s+|time\s+)*')
 START = re.compile(rf'(?:^|[;&|({{\n]|\bthen\b|\bdo\b|\belse\b|\bif\b|!|\$\()\s*(?:{BEFORE})(?:{RUNNER}(?=["\s;|&)]|$)|{OTHER})')
 BLOCKS = re.compile(r'\bexit\s+2\b|exit\(\s*2\s*\)|"?\\?"?decision\\?"?\s*:\s*\\?"?(block|deny)|permissionDecision|"?continue\\?"?\s*:\s*false|return\s+2\b|\b\w+=2\b|\*\s*2\s*\)\)')
-GATES = ('PreToolUse', 'Stop', 'SubagentStop', 'TaskCompleted')
+GATES = ('PreToolUse', 'Stop', 'SubagentStop', 'TaskCompleted'); NO_ONFAILURE = ('Stop', 'SubagentStop', 'TaskCompleted', 'TeammateIdle')
 
 
-def verdict(hook):
+def verdict(hook, event='PreToolUse'):
     """None when the command does not run a test suite itself, else (can block, reason)"""
     c = hook.get('command') or ''
-    s = re.sub(r"(echo|printf|grep)\s+(-\S+\s+)*('[^']*'|\"[^\"]*\")", r'\1 X', c)      # words inside messages are not commands
+    s = re.sub(r"\b((?:echo|printf|grep)\s+(?:-\S+\s+)*)('[^']*'|\"[^\"]*\")", lambda x: x[1] + 'X' * len(x[2]), c)      # words inside messages are not commands
     m = START.search(s)
     if not m: return None
     step = re.sub(r'2>&1|&>\S*', '', re.split(r';|\n|&&|\|\|', s[m.end():])[0])
     piped = re.search(r'(?<!\|)\|(?!\|)', step) and not re.search(r'pipefail|PIPESTATUS', c)
+    later = c[m.end():]      # an exit 2 before the tests is about something else
+    if piped and re.match(r'[^;\n]*\|\s*grep\s+-\w*q[^;\n]*(;\s*then|&&)', later) and BLOCKS.search(later): return True, 'it searches the text for a failure and then blocks'
     if piped: return False, 'the pipe hides the failure: the shell returns the exit code of the last command'
-    if hook.get('onFailure') == 'block': return True, 'onFailure is "block"'
-    if BLOCKS.search(c): return True, 'it returns exit code 2 or a blocking decision somewhere'
+    if BLOCKS.search(later): return True, 'it returns exit code 2 or a blocking decision somewhere'
     if hook.get('async') and not hook.get('asyncRewake'): return False, 'it runs in the background'
-    if re.search(r'\|\|\s*(true|echo|:|exit 0|printf)|;\s*(exit 0|true)\b', s): return False, 'the failure is thrown away'
+    after = s[m.end():]
+    if re.match(r'(?:[^;\n]|;\s*\})*?\|\|\s*(true|echo|:|exit 0|printf)', after) or re.search(r'[;\n]\s*(exit 0|true)\s*[\'"]?\s*$', after): return False, 'the failure is thrown away'
     if re.search(r'\bmake\s+(?:-\S+\s+)*test', s): return True, 'make returns 2 when a test fails'
+    if hook.get('onFailure') == 'block' and event not in NO_ONFAILURE and not hook.get('asyncRewake'): return True, 'onFailure is "block"'
     return False, 'a failure returns another exit code than 2, and only 2 blocks'
 
 
@@ -46,7 +50,7 @@ def main(files):
         except FileNotFoundError: continue
         except ValueError as e: print(f'{f}: not valid JSON ({e})'); continue
         for event, h in hooks(d):
-            v = verdict(h)
+            v = verdict(h, event)
             if not v or event not in GATES: continue
             n += 1; bad += not v[0]
             print(f"{'can block   ' if v[0] else 'CANNOT BLOCK'}  {f}  {event}\n    {' '.join(h['command'].split())[:160]}\n    {v[1]}\n")

@@ -1,24 +1,24 @@
 event,can_block,reason,hooks
-PostToolUse,no,"a failure returns another exit code than 2, and only 2 blocks",71
+PostToolUse,no,"a failure returns another exit code than 2, and only 2 blocks",79
 PostToolUse,no,it runs in the background,6
-PostToolUse,no,the failure is thrown away,37
-PostToolUse,no,the pipe hides the failure: the shell returns the exit code of the last command,120
-PostToolUse,yes,it returns exit code 2 or a blocking decision somewhere,30
-PostToolUse,yes,make returns 2 when a test fails,2
+PostToolUse,no,the failure is thrown away,29
+PostToolUse,no,the pipe hides the failure: the shell returns the exit code of the last command,122
+PostToolUse,yes,it returns exit code 2 or a blocking decision somewhere,29
+PostToolUse,yes,make returns 2 when a test fails,3
 PreCommit,no,"a failure returns another exit code than 2, and only 2 blocks",1
 PreCommit,no,the failure is thrown away,1
 PreCommit,no,the pipe hides the failure: the shell returns the exit code of the last command,1
-PreToolUse,no,"a failure returns another exit code than 2, and only 2 blocks",54
-PreToolUse,no,the failure is thrown away,11
+PreToolUse,no,"a failure returns another exit code than 2, and only 2 blocks",61
+PreToolUse,no,the failure is thrown away,6
 PreToolUse,no,the pipe hides the failure: the shell returns the exit code of the last command,13
 PreToolUse,yes,it returns exit code 2 or a blocking decision somewhere,39
 PreToolUse,yes,"onFailure is ""block""",2
-SessionStart,no,the failure is thrown away,1
+SessionStart,no,"a failure returns another exit code than 2, and only 2 blocks",1
 SessionStart,no,the pipe hides the failure: the shell returns the exit code of the last command,3
-Stop,no,"a failure returns another exit code than 2, and only 2 blocks",86
-Stop,no,the failure is thrown away,11
+Stop,no,"a failure returns another exit code than 2, and only 2 blocks",92
+Stop,no,the failure is thrown away,8
 Stop,no,the pipe hides the failure: the shell returns the exit code of the last command,32
-Stop,yes,it returns exit code 2 or a blocking decision somewhere,52
+Stop,yes,it returns exit code 2 or a blocking decision somewhere,51
 Stop,yes,make returns 2 when a test fails,1
 SubagentStop,no,"a failure returns another exit code than 2, and only 2 blocks",3
 TaskCompleted,no,"a failure returns another exit code than 2, and only 2 blocks",2

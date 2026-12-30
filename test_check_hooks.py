@@ -17,6 +17,15 @@ def test_not_a_test_run(c): assert verdict({'command': c}) is None
 
 def test_on_failure_block():
     assert verdict({'command': 'pytest', 'onFailure': 'block'})[0] is True
+    assert verdict({'command': 'pytest', 'onFailure': 'block'}, 'Stop')[0] is False      # the field has no effect there
+    assert verdict({'command': 'pytest', 'onFailure': 'block', 'async': True})[0] is False
+    assert verdict({'command': 'pytest || true', 'onFailure': 'block'})[0] is False
+    assert verdict({'command': "grep -q 'git commit' || exit 0; npm test"}) == (False, 'a failure returns another exit code than 2, and only 2 blocks')
+    assert verdict({'command': "grep -q 'git commit' || exit 0; npm test", 'onFailure': 'block'})[0] is True
+    assert verdict({'command': 'if pytest | grep -q FAILED; then echo red >&2; exit 2; fi'})[0] is True
+    assert verdict({'command': '[ -z "$TAG" ] && { echo no tag >&2; exit 2; }; npm test && npm run build'})[0] is False
+    assert verdict({'command': 'out=$("$PY" -m pytest -q 2>&1); [ $? -eq 0 ] || echo \'{"decision":"block","reason":"red"}\''})[0] is True
+    assert verdict({'command': 'npm test; exit 0'})[1] == 'the failure is thrown away'
     assert verdict({'command': 'pytest | tail', 'onFailure': 'block'})[0] is False
 
 

@@ -57,17 +57,25 @@ All tools and models: [study/by_model.csv](study/by_model.csv).
 
 ## Hooks that cannot block
 
-The agent reads the text, so it usually notices. A hook only sees the exit code. By [the documentation](https://code.claude.com/docs/en/hooks), a Claude Code hook blocks with exit code 2, with a JSON decision, or with `"onFailure": "block"`. Exit code 1, which is what pytest, npm, cargo and go return for a failing test, is an error that does not block.
+The agent reads the text, so it usually notices. A hook only sees the exit code. By [the documentation](https://code.claude.com/docs/en/hooks), a Claude Code hook blocks with exit code 2 or with a JSON decision. `"onFailure": "block"` makes every failure block before a tool call, but it has no effect on Stop hooks. Exit code 1, which is what pytest, npm, cargo and go return for a failing test, is an error that does not block.
 
-I collected the public `.claude/settings.json` files that mention a test runner: 8,472 files with hooks. 309 hooks in 294 projects run the tests at a moment where a hook can block, before a tool call or before the agent stops. **In 212 of them (69%), a failing test cannot block anything.**
+I collected the public `.claude/settings.json` files that mention a test runner: 8,472 files with hooks. 313 hooks in 298 projects run the tests right in the settings file, at a moment where a hook can block: before a tool call or before the agent stops. **In 217 of them (69%), a failing test cannot block anything.** Hooks that call a script file are not counted.
 
 | why | hooks |
 |---|--:|
-| the failure returns another code than 2 | 145 |
+| the failure returns another code than 2 | 158 |
 | the pipe hides the failure | 45 |
-| the failure is thrown away, such as `\|\| true` | 22 |
+| the failure is thrown away, such as `\|\| true` | 14 |
 
-Ten of the 212 print that something is blocked, or must be fixed first, and then let it pass. Four have the right `exit 2`, but behind a pipe that never fails. Counting every command text once, it is 164 of 256 (64%). Some hooks are surely meant only to report.
+Eleven of the 217 print that something is blocked, or must be fixed first, and then let it pass. Four have the right `exit 2`, but behind a pipe that never fails. Counting every command text once, it is 169 of 260 (65%). Some hooks are surely meant only to report.
+
+This line does block, and the agent gets to see the failure ([tested](fix/hook_check.sh) in `sh`, `bash`, `bash -e` and with `pipefail`):
+
+```bash
+log=$(mktemp); pytest > "$log" 2>&1 || { tail -20 "$log" >&2; exit 2; }
+```
+
+In a Stop hook, exit code 2 sends the agent back to work, so let it through when `stop_hook_active` is true if you want only one extra round.
 
 Look at your own:
 
@@ -77,9 +85,9 @@ python check_hooks.py
 
 It reads your settings files as text, runs nothing and sends nothing.
 
-People do not write their CI like this. In 9,234 public GitHub workflow files that mention pytest (every match for 70 file sizes drawn at random), 110 of 10,207 test steps use a pipe, and in 19 (0.2%) nothing would notice a failure.
+People do not write their CI like this. In 9,234 public GitHub workflow files that mention pytest (every match for 70 file sizes drawn at random), 110 of 10,207 test steps use a pipe, and in 19 (0.2%) nothing would notice a failure. The pipe alone is in 45 of the 313 hooks.
 
-How it was counted: [hooks](hooks). The files were read as text and no hook was run, so this is what the documentation says will happen, not a test of every hook. Hooks that call a script file are not counted. Every command marked as unable to block was read once more with a language model, and the rules were corrected where they were wrong. The projects are not named.
+How it was counted: [hooks](hooks). The files were read as text and no hook was run, so this is what the documentation says will happen, not a test of every hook. On Windows without Git Bash the documentation lets a failing hook block a tool call, everywhere else it does not. Every command in both groups was read once more with a language model, and the rules were corrected where they were wrong. The projects are not named.
 
 ## Which real gates let it through
 
@@ -141,7 +149,7 @@ The shell behaviour is old and documented. [truexit](https://github.com/cacawaca
 
 The first version said 82% (36,045 failing commands). It left out Cursor with the wrong reason that its logs do not keep the output. They do, in a different place. It also missed result lines with colour codes, and counted a few commands that run no tests, such as `pytest --version`. All numbers above are from the corrected scripts. Without Cursor the share is still 82%.
 
-The hooks part was added later the same day. Also corrected: the first text said "without a pipe, 1.1%". That is the share when nothing or `&&` follows the tests. Commands such as `pytest; git status` hide failures as well, now in the table. The fix now also prints the output under `bash -e`.
+The hooks part was added later the same day, and its first numbers were 212 of 309. After reading the hooks that can block as well, it is 217 of 313: some had an `exit 2` that was about something else, and some start Python through a variable. Also corrected: the first text said "without a pipe, 1.1%". That is the share when nothing or `&&` follows the tests. Commands such as `pytest; git status` hide failures as well, now in the table. The fix now also prints the output under `bash -e`.
 
 ## Run the study again
 
