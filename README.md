@@ -4,6 +4,10 @@ Coding agents like to shorten test output: `pytest | tail -20`. The shell then r
 
 One page with all results: [results.pdf](results.pdf).
 
+![A failing test, a pipe, and a commit that goes through. Then the version that stops it.](demo.gif)
+
+About 20 seconds. The commands are typed by a script, the output is real.
+
 ## The numbers
 
 168,112 test commands from 25,066 public agent runs (30 models, 5 tools, 221 tasks, 5 languages).
