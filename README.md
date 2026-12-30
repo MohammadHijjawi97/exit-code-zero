@@ -87,7 +87,7 @@ I collected the public `.claude/settings.json` files that mention a test runner:
 | the pipe hides the failure | 45 |
 | the failure is thrown away, such as `\|\| true` | 14 |
 
-Eleven of the 217 print that something is blocked, or must be fixed first, and then let it pass. Four have the right `exit 2`, but behind a pipe that never fails. Eight more are not in the 217: they print `"continue": false`, which ends the agent's turn, but the commit or push goes through first. Counting every command text once, it is 169 of 260 (65%). Some hooks are surely meant only to report.
+Eleven of the 217 print something like "blocked" or "fix this first", and then let it pass. Four have the right `exit 2`, but behind a pipe that never fails. Eight more are not in the 217: they print `"continue": false`, which ends the agent's turn, but the commit or push goes through first. Counting every command text once, it is 169 of 260 (65%). Some hooks are surely meant only to report.
 
 This line does block, and the agent gets to see the failure ([tested](fix/hook_check.sh) in `sh`, `bash`, `bash -e` and with `pipefail`):
 
