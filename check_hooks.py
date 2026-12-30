@@ -4,7 +4,8 @@ usage: python check_hooks.py [settings.json ...]      default: .claude/settings.
 
 By the documentation a hook blocks with exit code 2 or with a JSON decision. "onFailure": "block" makes any other failure block too, but it has
 no effect on Stop, SubagentStop and TaskCompleted hooks and on hooks that run in the background.
-Exit code 1, which is what pytest, npm test, cargo test and go test return for a failure, is an error that does not block."""
+Any other exit code, such as the 1 of pytest and go test or the 101 of cargo test, is an error that does not block. "continue": false ends the
+agent's turn, it does not block the tool call or send the agent back to work."""
 import json, pathlib, re, sys
 
 RUNNER = r'(?:pytest|py\.test|vitest|jest|tox|nox)'
@@ -12,8 +13,10 @@ OTHER = r'(?:npm|pnpm|yarn|bun)\s+(?:run\s+|-\S+\s+|--\S+\s+)*test\b|cargo\s+(?:
 BEFORE = (r'(?:(?:uv|poetry|hatch|pdm|rye|pipenv|conda)\s+run\s+(?:-\S+(?:\s+[\w.-]+)?\s+)*|npx\s+(?:-\S+\s+)*'
           r'|(?:[\w$"{}./\\:~-]*python[\d.]*(?:\.exe)?"?|"?\$\{?\w+\}?"?)\s+(?:-\S+\s+)*?-m\s+|[\w$"{}./\\:~-]*/|(?:\w+=\S+\s+)+|timeout\s+\S+\s+|time\s+)*')
 START = re.compile(rf'(?:^|[;&|({{\n]|\bthen\b|\bdo\b|\belse\b|\bif\b|!|\$\()\s*(?:{BEFORE})(?:{RUNNER}(?=["\s;|&)]|$)|{OTHER})')
-BLOCKS = re.compile(r'\bexit\s+2\b|exit\(\s*2\s*\)|"?\\?"?decision\\?"?\s*:\s*\\?"?(block|deny)|permissionDecision|"?continue\\?"?\s*:\s*false|return\s+2\b|\b\w+=2\b|\*\s*2\s*\)\)')
+BLOCKS = re.compile(r'\bexit\s+2\b|exit\(\s*2\s*\)|"?\\?"?decision\\?"?\s*:\s*\\?"?(block|deny)|permissionDecision|return\s+2\b|(?<![-\w])\w+=2(?=\s*(?:[;})\n]|&&|$))|\*\s*2\s*\)\)')
 GATES = ('PreToolUse', 'Stop', 'SubagentStop', 'TaskCompleted'); NO_ONFAILURE = ('Stop', 'SubagentStop', 'TaskCompleted', 'TeammateIdle')
+
+ENDS = '"continue": false ends the turn of the agent, but the tool call is not blocked, and an agent that wants to stop can stop'
 
 
 def verdict(hook, event='PreToolUse'):
@@ -25,9 +28,10 @@ def verdict(hook, event='PreToolUse'):
     step = re.sub(r'2>&1|&>\S*', '', re.split(r';|\n|&&|\|\|', s[m.end():])[0])
     piped = re.search(r'(?<!\|)\|(?!\|)', step) and not re.search(r'pipefail|PIPESTATUS', c)
     later = c[m.end():]      # an exit 2 before the tests is about something else
-    if piped and re.match(r'[^;\n]*\|\s*grep\s+-\w*q[^;\n]*(;\s*then|&&)', later) and BLOCKS.search(later): return True, 'it searches the text for a failure and then blocks'
+    if piped and re.search(r'grep\s+-\w*q[^;\n]*(;\s*then|&&)', later) and BLOCKS.search(later): return True, 'it searches the text for a failure and then blocks'
     if piped: return False, 'the pipe hides the failure: the shell returns the exit code of the last command'
     if BLOCKS.search(later): return True, 'it returns exit code 2 or a blocking decision somewhere'
+    if re.search(r'continue\\?"?\s*:\s*false', later): return False, ENDS
     if hook.get('async') and not hook.get('asyncRewake'): return False, 'it runs in the background'
     after = s[m.end():]
     if re.match(r'(?:[^;\n]|;\s*\})*?\|\|\s*(true|echo|:|exit 0|printf)', after) or re.search(r'[;\n]\s*(exit 0|true)\s*[\'"]?\s*$', after): return False, 'the failure is thrown away'

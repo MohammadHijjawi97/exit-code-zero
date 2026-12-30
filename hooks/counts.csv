@@ -2,16 +2,18 @@ event,can_block,reason,hooks
 PostToolUse,no,"a failure returns another exit code than 2, and only 2 blocks",79
 PostToolUse,no,it runs in the background,6
 PostToolUse,no,the failure is thrown away,29
-PostToolUse,no,the pipe hides the failure: the shell returns the exit code of the last command,122
+PostToolUse,no,the pipe hides the failure: the shell returns the exit code of the last command,121
 PostToolUse,yes,it returns exit code 2 or a blocking decision somewhere,29
+PostToolUse,yes,it searches the text for a failure and then blocks,1
 PostToolUse,yes,make returns 2 when a test fails,3
 PreCommit,no,"a failure returns another exit code than 2, and only 2 blocks",1
 PreCommit,no,the failure is thrown away,1
 PreCommit,no,the pipe hides the failure: the shell returns the exit code of the last command,1
+PreToolUse,no,"""continue"": false ends the turn of the agent, but the tool call is not blocked, and an agent that wants to stop can stop",8
 PreToolUse,no,"a failure returns another exit code than 2, and only 2 blocks",61
 PreToolUse,no,the failure is thrown away,6
 PreToolUse,no,the pipe hides the failure: the shell returns the exit code of the last command,13
-PreToolUse,yes,it returns exit code 2 or a blocking decision somewhere,39
+PreToolUse,yes,it returns exit code 2 or a blocking decision somewhere,31
 PreToolUse,yes,"onFailure is ""block""",2
 SessionStart,no,"a failure returns another exit code than 2, and only 2 blocks",1
 SessionStart,no,the pipe hides the failure: the shell returns the exit code of the last command,3

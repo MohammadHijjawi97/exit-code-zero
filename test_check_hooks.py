@@ -1,5 +1,5 @@
 import pytest
-from check_hooks import hooks, main, verdict
+from check_hooks import ENDS, hooks, main, verdict
 
 CAN = ['npm test >&2 || exit 2', 'out=$(uv run pytest -q 2>&1) || { echo "$out" | tail -40 >&2; exit 2; }', 'make test', 'set -o pipefail; pytest | tail -5 || exit 2',
        '''npm test >/dev/null || echo '{"decision":"block","reason":"red"}' ''']
@@ -27,6 +27,13 @@ def test_on_failure_block():
     assert verdict({'command': 'out=$("$PY" -m pytest -q 2>&1); [ $? -eq 0 ] || echo \'{"decision":"block","reason":"red"}\''})[0] is True
     assert verdict({'command': 'npm test; exit 0'})[1] == 'the failure is thrown away'
     assert verdict({'command': 'pytest | tail', 'onFailure': 'block'})[0] is False
+
+
+def test_number_two_and_continue_false():
+    assert verdict({'command': 'npx jest --maxWorkers=2'})[0] is False and verdict({'command': 'pytest --maxfail=2'})[0] is False
+    assert verdict({'command': 'pytest -q || rc=2; exit $rc'})[0] is True
+    assert verdict({'command': '''npm test || echo '{"continue": false, "stopReason": "red"}' '''}) == (False, ENDS)
+    assert verdict({'command': 'out=$(npm test 2>&1 | tail -20); if echo "$out" | grep -q FAIL; then echo red >&2; exit 2; fi'})[0] is True
 
 
 def test_reads_a_settings_file(tmp_path, capsys):
