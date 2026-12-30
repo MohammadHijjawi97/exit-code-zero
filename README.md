@@ -2,6 +2,8 @@
 
 Coding agents like to shorten test output: `pytest | tail -20`. The shell then returns the exit code of `tail`, which is 0, so a failing test run is recorded as a success. This repository measures how often that happens, shows which real gates it gets past, and gives you a way to check your own logs.
 
+One page with all results: [results.pdf](results.pdf).
+
 ## The numbers
 
 163,937 test commands from 24,031 public agent runs (29 models, 221 tasks, 5 languages).
