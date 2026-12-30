@@ -1,0 +1,13 @@
+way,filter,passing file (want 0),failing file (want not 0)
+plain,tail -20,0,0
+pipefail,tail -20,0,1
+first,tail -20,0,1
+keep,tail -20,0,1
+plain,head -5,0,0
+pipefail,head -5,1,1
+first,head -5,1,1
+keep,head -5,0,1
+plain,grep FAILED,1,0
+pipefail,grep FAILED,1,1
+first,grep FAILED,0,1
+keep,grep FAILED,0,1

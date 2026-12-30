@@ -1,0 +1,37 @@
+gate,test command,passing suite,failing suite,verdict
+git pre-push hook,tests alone,let through,blocked,right
+git pre-push hook,tests | tail -5,let through,let through,LETS THE FAILURE THROUGH
+git pre-push hook,pipefail; tests | tail -5,let through,blocked,right
+git pre-push hook,"save, shorten, keep the code",let through,blocked,right
+git pre-commit hook,tests alone,let through,blocked,right
+git pre-commit hook,tests | tail -5,let through,let through,LETS THE FAILURE THROUGH
+git pre-commit hook,pipefail; tests | tail -5,let through,blocked,right
+git pre-commit hook,"save, shorten, keep the code",let through,blocked,right
+pre-commit (the tool),tests alone,let through,blocked,right
+pre-commit (the tool),tests | tail -5,let through,let through,LETS THE FAILURE THROUGH
+pre-commit (the tool),pipefail; tests | tail -5,let through,blocked,right
+pre-commit (the tool),"save, shorten, keep the code",let through,blocked,right
+make test,tests alone,let through,blocked,right
+make test,tests | tail -5,let through,let through,LETS THE FAILURE THROUGH
+make test,pipefail; tests | tail -5,let through,blocked,right
+make test,"save, shorten, keep the code",let through,blocked,right
+npm test,tests alone,let through,blocked,right
+npm test,tests | tail -5,let through,let through,LETS THE FAILURE THROUGH
+npm test,pipefail; tests | tail -5,let through,blocked,right
+npm test,"save, shorten, keep the code",let through,blocked,right
+"GitHub Actions step, default shell",tests alone,let through,blocked,right
+"GitHub Actions step, default shell",tests | tail -5,let through,let through,LETS THE FAILURE THROUGH
+"GitHub Actions step, default shell",pipefail; tests | tail -5,let through,blocked,right
+"GitHub Actions step, default shell","save, shorten, keep the code",let through,blocked,right
+"GitHub Actions step, shell: bash",tests alone,let through,blocked,right
+"GitHub Actions step, shell: bash",tests | tail -5,let through,blocked,right
+"GitHub Actions step, shell: bash",pipefail; tests | tail -5,let through,blocked,right
+"GitHub Actions step, shell: bash","save, shorten, keep the code",let through,blocked,right
+Python subprocess.run(check=True),tests alone,let through,blocked,right
+Python subprocess.run(check=True),tests | tail -5,let through,let through,LETS THE FAILURE THROUGH
+Python subprocess.run(check=True),pipefail; tests | tail -5,let through,blocked,right
+Python subprocess.run(check=True),"save, shorten, keep the code",let through,blocked,right
+docker build (RUN),tests alone,let through,blocked,right
+docker build (RUN),tests | tail -5,let through,let through,LETS THE FAILURE THROUGH
+docker build (RUN),pipefail; tests | tail -5,let through,blocked,right
+docker build (RUN),"save, shorten, keep the code",let through,blocked,right

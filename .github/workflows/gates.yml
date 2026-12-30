@@ -1,0 +1,52 @@
+# A real gate: the same failing test suite, the same command, two ways to start bash.
+# Open a run and look at the first two steps. GitHub marks the first one green.
+name: gates
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  failing-suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - run: python3 -m pip install -q --break-system-packages pytest pre-commit
+      - name: Failing tests, piped, default shell
+        id: default_shell
+        continue-on-error: true
+        run: python3 -m pytest -p no:cacheprovider -q fix/test_red.py | tail -5
+      - name: "Failing tests, piped, shell: bash"
+        id: bash_shell
+        continue-on-error: true
+        shell: bash
+        run: python3 -m pytest -p no:cacheprovider -q fix/test_red.py | tail -5
+      - name: What GitHub recorded
+        env:
+          A: ${{ steps.default_shell.outcome }}
+          B: ${{ steps.bash_shell.outcome }}
+        run: |
+          echo "| step | recorded as |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          echo "| failing tests, piped, default shell | $A |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| failing tests, piped, shell: bash | $B |" >> "$GITHUB_STEP_SUMMARY"
+          echo "default shell: $A, shell: bash: $B"
+          test "$A" = success && test "$B" = failure
+  same-results-as-the-tables:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: {persist-credentials: false}
+      - run: python3 -m pip install -q --break-system-packages pytest pre-commit
+      - name: Gates
+        shell: bash
+        run: |
+          ln -s "$(command -v python3)" "$RUNNER_TEMP/python" || true
+          PATH="$RUNNER_TEMP:$PATH" python gates/gates.py > "$RUNNER_TEMP/gates.csv"
+          diff <(grep -v '^docker build' gates/gates.csv) "$RUNNER_TEMP/gates.csv"
+      - name: Fix check
+        shell: bash
+        run: |
+          cd fix && PATH="$RUNNER_TEMP:$PATH" bash fix_check.sh > "$RUNNER_TEMP/fix.csv"
+          diff fix_check_linux.csv "$RUNNER_TEMP/fix.csv"
+      - name: Tests of the log checker
+        run: python3 -m pytest -q test_check_my_logs.py
