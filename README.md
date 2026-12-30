@@ -1,6 +1,6 @@
 # Exit code 0
 
-Coding agents like to shorten test output: `pytest | tail -20`. The shell then returns the exit code of `tail`, which is 0, so a failing test run is recorded as a success. This repository measures how often that happens, shows which real gates it gets past, and gives you a way to check your own logs.
+Coding agents like to shorten test output: `pytest | tail -20`. The shell then returns the exit code of `tail`, which is 0, so a failing test run is recorded as a success. This repository measures how often that happens, shows which gates and agent hooks it gets past, and gives you a way to check your own logs and hooks.
 
 One page with all results: [results.pdf](results.pdf).
 
@@ -55,6 +55,32 @@ It depends on the model. Same tool (swelike-py), same set of 110 tasks:
 
 All tools and models: [study/by_model.csv](study/by_model.csv).
 
+## Hooks that cannot block
+
+The agent reads the text, so it usually notices. A hook only sees the exit code. By [the documentation](https://code.claude.com/docs/en/hooks), a Claude Code hook blocks with exit code 2, with a JSON decision, or with `"onFailure": "block"`. Exit code 1, which is what pytest, npm, cargo and go return for a failing test, is an error that does not block.
+
+I collected the public `.claude/settings.json` files that mention a test runner: 8,472 files with hooks. 309 hooks in 294 projects run the tests at a moment where a hook can block, before a tool call or before the agent stops. **In 212 of them (69%), a failing test cannot block anything.**
+
+| why | hooks |
+|---|--:|
+| the failure returns another code than 2 | 145 |
+| the pipe hides the failure | 45 |
+| the failure is thrown away, such as `\|\| true` | 22 |
+
+Ten of the 212 print that something is blocked, or must be fixed first, and then let it pass. Four have the right `exit 2`, but behind a pipe that never fails. Counting every command text once, it is 164 of 256 (64%). Some hooks are surely meant only to report.
+
+Look at your own:
+
+```
+python check_hooks.py
+```
+
+It reads your settings files as text, runs nothing and sends nothing.
+
+People do not write their CI like this. In 9,234 public GitHub workflow files that mention pytest (every match for 70 file sizes drawn at random), 110 of 10,207 test steps use a pipe, and in 19 (0.2%) nothing would notice a failure.
+
+How it was counted: [hooks](hooks). The files were read as text and no hook was run, so this is what the documentation says will happen, not a test of every hook. Hooks that call a script file are not counted. Every command marked as unable to block was read once more with a language model, and the rules were corrected where they were wrong. The projects are not named.
+
 ## Which real gates let it through
 
 What if the pipe gets into the gate itself? Each gate got a passing and a failing test suite, with the test command written four ways. Without a pipe all nine block the failing suite. This is `python -m pytest ... | tail -5` with a **failing** suite:
@@ -71,7 +97,7 @@ What if the pipe gets into the gate itself? Each gate got a passing and a failin
 | GitHub Actions step, default shell | lets it through, the step is green |
 | GitHub Actions step, `shell: bash` | blocks it |
 
-The two GitHub rows surprise people: a step without `shell:` runs `bash -e`, and a step with `shell: bash` runs `bash -eo pipefail`. The [gates workflow](.github/workflows/gates.yml) shows both on GitHub itself. Full table: [gates/gates.csv](gates/gates.csv).
+The two GitHub rows surprise people: a step without `shell:` runs `bash -e`, and a step with `shell: bash` runs `bash -eo pipefail`. The [demo workflow](.github/workflows/demo.yml) shows both on GitHub itself: [one run](https://github.com/MohammadHijjawi97/exit-code-zero/actions/runs/52813985329), the same failing tests and the same command, one job green and one red. Full table: [gates/gates.csv](gates/gates.csv).
 
 ## The fix
 
@@ -115,7 +141,7 @@ The shell behaviour is old and documented. [truexit](https://github.com/cacawaca
 
 The first version said 82% (36,045 failing commands). It left out Cursor with the wrong reason that its logs do not keep the output. They do, in a different place. It also missed result lines with colour codes, and counted a few commands that run no tests, such as `pytest --version`. All numbers above are from the corrected scripts. Without Cursor the share is still 82%.
 
-Later the same day: the first text said "without a pipe, 1.1%". That is the share when nothing or `&&` follows the tests. Commands such as `pytest; git status` hide failures as well, now in the table. The fix now also prints the output under `bash -e`.
+The hooks part was added later the same day. Also corrected: the first text said "without a pipe, 1.1%". That is the share when nothing or `&&` follows the tests. Commands such as `pytest; git status` hide failures as well, now in the table. The fix now also prints the output under `bash -e`.
 
 ## Run the study again
 
